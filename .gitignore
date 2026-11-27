@@ -1,0 +1,20 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.env
+venv/
+uploads/
+
+# real data and local-only files — never commit
+backups/
+*.sql
+**/.env
+!**/.env.example
+.claude/settings.local.json
+.DS_Store
+
+# build output
+frontend/tsconfig.tsbuildinfo
+mobile/build/
+.claude/

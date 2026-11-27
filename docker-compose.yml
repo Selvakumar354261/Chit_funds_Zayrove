@@ -1,0 +1,48 @@
+services:
+  zchits-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zchits
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-chitpass}
+      POSTGRES_DB: zayrove_chits
+    volumes:
+      - zchits_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zchits -d zayrove_chits"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  zchits-api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg2://zchits:${DB_PASSWORD:-chitpass}@zchits-db:5432/zayrove_chits
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
+      UPLOAD_DIR: /data/uploads
+      SUPERADMIN_USERNAME: ${SUPERADMIN_USERNAME:-superadmin}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+      TRIAL_DAYS: ${TRIAL_DAYS:-14}
+      GRACE_DAYS: ${GRACE_DAYS:-5}
+    volumes:
+      - zchits_uploads:/data/uploads
+    depends_on:
+      zchits-db:
+        condition: service_healthy
+
+  zchits-web:
+    build:
+      context: ./frontend
+      args:
+        VITE_SUPPORT_PHONE: ${SUPPORT_PHONE:-}
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on:
+      - zchits-api
+
+volumes:
+  zchits_pgdata:
+  zchits_uploads:

@@ -1,0 +1,52 @@
+# Dokploy: create a "Compose" service pointing at this file, set the environment
+# variables below in Dokploy's Environment tab, then add your domain to the
+# "zchits-web" service (port 80) in Dokploy's Domains tab — Dokploy adds HTTPS.
+services:
+  zchits-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zchits
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      POSTGRES_DB: zayrove_chits
+    volumes:
+      - zchits_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zchits -d zayrove_chits"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  zchits-api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg2://zchits:${DB_PASSWORD}@zchits-db:5432/zayrove_chits
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_EXPIRE_HOURS: ${JWT_EXPIRE_HOURS:-12}
+      CORS_ORIGINS: https://${DOMAIN:?set DOMAIN}
+      UPLOAD_DIR: /data/uploads
+      SUPERADMIN_USERNAME: ${SUPERADMIN_USERNAME:-superadmin}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:?set SUPERADMIN_PASSWORD}
+      TRIAL_DAYS: ${TRIAL_DAYS:-14}
+      GRACE_DAYS: ${GRACE_DAYS:-5}
+    volumes:
+      - zchits_uploads:/data/uploads
+    depends_on:
+      zchits-db:
+        condition: service_healthy
+
+  zchits-web:
+    build:
+      context: ./frontend
+      args:
+        VITE_SUPPORT_PHONE: ${SUPPORT_PHONE:-}
+    restart: unless-stopped
+    expose:
+      - "80"
+    depends_on:
+      - zchits-api
+
+volumes:
+  zchits_pgdata:
+  zchits_uploads:
